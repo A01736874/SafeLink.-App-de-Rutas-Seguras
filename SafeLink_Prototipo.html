@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SafeLink — App de Rutas Seguras</title>
+<link href="https://fonts.googleapis.com/css2?family=Museomoderno:wght@400;600;700;900&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:linear-gradient(135deg,#0d0d1a 0%,#1a1a2e 100%);display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:100vh;padding:24px 16px;gap:24px;font-family:'Poppins',sans-serif}
+.device{width:375px;height:812px;background:#111;border-radius:50px;padding:14px;box-shadow:0 40px 100px rgba(0,0,0,.85),inset 0 0 0 1px #444,inset 0 0 0 3px #1c1c1e;position:relative;flex-shrink:0}
+.device-notch{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:126px;height:30px;background:#111;border-radius:0 0 20px 20px;z-index:200}
+.device-btn{position:absolute;right:-4px;top:140px;width:4px;height:56px;background:#2a2a2a;border-radius:0 3px 3px 0}
+.screen{width:100%;height:100%;background:#fff;border-radius:38px;overflow:hidden;position:relative}
+.status-bar{height:44px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 22px 7px;position:absolute;top:0;left:0;right:0;z-index:60;font-size:11px;font-weight:600;pointer-events:none;transition:color .2s}
+.status-bar.dark{color:#fff}.status-bar.light{color:#1a1a2e}
+.status-icons{display:flex;gap:5px;align-items:center}
+.app-screen{position:absolute;inset:0;display:none;flex-direction:column}
+.app-screen.active{display:flex}
+
+/* ─ LOGO SVG ─ */
+.sl-logo{display:flex;align-items:center;gap:8px;user-select:none}
+.sl-n{width:28px;height:28px;flex-shrink:0}
+.sl-word{font-family:'Museomoderno',sans-serif;font-weight:900;font-size:18px;color:var(--word-color,#fff);letter-spacing:-.5px}
+.sl-logo.dark .sl-word{color:#fff}.sl-logo.light .sl-word{color:#1a1a2e}
+
+/* ══ SPLASH ══ */
+#screen-splash{background:#1a1a2e;align-items:center;justify-content:center;padding:40px 32px;gap:0}
+.splash-logo-wrap{margin-bottom:28px}.splash-logo-wrap .sl-n{width:56px;height:56px}
+.splash-logo-wrap .sl-word{font-size:34px}
+.splash-tag{font-family:'Museomoderno',sans-serif;font-size:17px;font-weight:700;color:#fff;text-align:center;margin-bottom:10px}
+.splash-tag span{color:#5170ff}
+.splash-desc{font-size:12px;color:rgba(255,255,255,.5);text-align:center;line-height:1.65;margin-bottom:48px;max-width:270px}
+.btn-start{background:#5170ff;color:#fff;font-family:'Museomoderno',sans-serif;font-size:15px;font-weight:700;border:none;border-radius:16px;padding:16px 52px;cursor:pointer;transition:all .18s;box-shadow:0 8px 24px rgba(81,112,255,.45)}
+.btn-start:active{transform:scale(.96);background:#3d5cff}
+.splash-ver{position:absolute;bottom:28px;font-size:10px;color:rgba(255,255,255,.18);font-family:'Poppins',sans-serif}
+
+/* ══ MAP ══ */
+#screen-map{background:#f0f0f0}
+.app-bar{height:56px;margin-top:44px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px;box-shadow:0 1px 6px rgba(0,0,0,.08);flex-shrink:0;z-index:10}
+.app-bar-btns{display:flex;gap:10px}
+.icon-btn{width:36px;height:36px;background:#f5f5f5;border-radius:50%;border:none;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
+#map-wrap{flex:1;position:relative;overflow:hidden}
+#map{width:100%;height:100%}
+.map-legend{position:absolute;bottom:14px;left:12px;background:rgba(255,255,255,.96);border-radius:12px;padding:9px 13px;box-shadow:0 2px 12px rgba(0,0,0,.14);z-index:400}
+.legend-row{display:flex;align-items:center;gap:7px;margin-bottom:5px;font-size:10px;font-weight:600;color:#333}
+.legend-row:last-child{margin-bottom:0}
+.ldot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.fabs{position:absolute;bottom:14px;right:12px;display:flex;flex-direction:column;gap:10px;z-index:400}
+.fab{width:52px;height:52px;border-radius:16px;border:none;cursor:pointer;font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.22);transition:transform .15s}
+.fab:active{transform:scale(.9)}
+.fab-sos{background:#ff3b30}.fab-rep{background:#5170ff}
+.bottom-nav{height:60px;background:#fff;display:flex;border-top:1px solid #eee;flex-shrink:0;z-index:10}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;font-weight:600;color:#aaa;background:none;border:none;cursor:pointer}
+.nav-btn.active{color:#5170ff}
+.nav-icon{font-size:18px}
+
+/* ─ ZONE SHEET ─ */
+.zone-sheet{position:absolute;bottom:0;left:0;right:0;background:#fff;border-radius:22px 22px 0 0;padding:0 20px 24px;z-index:500;transform:translateY(100%);transition:transform .32s cubic-bezier(.4,0,.2,1);box-shadow:0 -6px 30px rgba(0,0,0,.14);max-height:62%;overflow-y:auto}
+.zone-sheet.open{transform:translateY(0)}
+.sheet-handle{width:36px;height:4px;background:#ddd;border-radius:2px;margin:12px auto 16px}
+.sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.sheet-name{font-family:'Museomoderno',sans-serif;font-size:15px;font-weight:700;color:#1a1a2e;flex:1}
+.risk-badge{padding:4px 10px;border-radius:20px;font-size:10px;font-weight:700}
+.risk-badge.danger{background:#fff0f0;color:#ff3b30}
+.risk-badge.caution{background:#fff8e0;color:#ff9500}
+.risk-badge.safe{background:#e8faf0;color:#22c55e}
+.sheet-close{width:28px;height:28px;background:#f0f0f0;border-radius:50%;border:none;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center}
+.inc-title{font-size:10px;font-weight:700;color:#aaa;text-transform:uppercase;letter-spacing:1.2px;margin-bottom:10px}
+.inc-row{display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid #f5f5f5;font-size:12px}
+.inc-row:last-of-type{border-bottom:none}
+.inc-dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.inc-text{flex:1;color:#333;line-height:1.4}
+.inc-time{font-size:10px;color:#bbb;white-space:nowrap}
+.btn-sheet-rep{width:100%;background:#5170ff;color:#fff;font-family:'Museomoderno',sans-serif;font-size:14px;font-weight:700;border:none;border-radius:14px;padding:14px;cursor:pointer;margin-top:16px;transition:all .18s}
+.btn-sheet-rep:active{background:#3d5cff;transform:scale(.98)}
+
+/* ══ REPORT ══ */
+#screen-report{background:#f8f8f8}
+.scr-header{height:56px;margin-top:44px;background:#fff;display:flex;align-items:center;padding:0 16px;gap:12px;box-shadow:0 1px 5px rgba(0,0,0,.07);flex-shrink:0}
+.back-btn{width:36px;height:36px;background:#f0f0f0;border-radius:50%;border:none;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center}
+.scr-title{font-family:'Museomoderno',sans-serif;font-size:16px;font-weight:700;color:#1a1a2e}
+.report-body{flex:1;overflow-y:auto;padding:16px}
+.anon-pill{background:#e8faf0;border:1px solid #b0edcc;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:8px;margin-bottom:18px;font-size:11px;font-weight:600;color:#1a9a50}
+.form-lbl{font-size:11px;font-weight:700;color:#666;display:block;margin-bottom:10px;text-transform:uppercase;letter-spacing:.8px}
+.type-list{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.type-card{background:#fff;border:2px solid #eee;border-radius:13px;padding:12px 14px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:all .15s}
+.type-card.sel{border-color:#5170ff;background:#f0f3ff}
+.type-icon{font-size:20px}
+.type-lbl{font-size:13px;font-weight:500;color:#333}
+.form-ta{width:100%;background:#fff;border:2px solid #eee;border-radius:13px;padding:12px 14px;font-family:'Poppins',sans-serif;font-size:12px;color:#333;resize:none;height:78px;outline:none;transition:border-color .2s;margin-bottom:18px}
+.form-ta:focus{border-color:#5170ff}
+.btn-send{width:100%;background:#5170ff;color:#fff;font-family:'Museomoderno',sans-serif;font-size:15px;font-weight:700;border:none;border-radius:14px;padding:16px;cursor:pointer;transition:all .18s;box-shadow:0 6px 20px rgba(81,112,255,.35)}
+.btn-send:active{background:#3d5cff;transform:scale(.98)}
+
+/* ══ ALERT ══ */
+#screen-alert{background:#ff3b30;align-items:center;justify-content:center;text-align:center;padding:32px;gap:0}
+.sos-ring{width:144px;height:144px;border-radius:50%;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;margin-bottom:28px;position:relative;animation:sosPulse 1.6s ease-in-out infinite}
+.sos-ring::before{content:'';position:absolute;inset:-18px;border-radius:50%;background:rgba(255,255,255,.07);animation:sosPulse 1.6s ease-in-out infinite .4s}
+@keyframes sosPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.07);opacity:.85}}
+.sos-txt{font-family:'Museomoderno',sans-serif;font-size:50px;font-weight:900;color:#fff;letter-spacing:5px}
+.alert-h{font-family:'Museomoderno',sans-serif;font-size:20px;font-weight:700;color:#fff;margin-bottom:8px}
+.alert-sub{font-size:12px;color:rgba(255,255,255,.72);line-height:1.6;margin-bottom:10px}
+.alert-loc{background:rgba(255,255,255,.15);border-radius:12px;padding:10px 16px;font-size:12px;color:#fff;margin-bottom:20px}
+.alert-contacts{display:flex;gap:10px;margin-bottom:28px}
+.alert-ct{background:rgba(255,255,255,.15);border-radius:10px;padding:8px 13px;font-size:11px;color:#fff;font-weight:600;display:flex;align-items:center;gap:5px}
+.btn-cancel{width:100%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.45);color:#fff;font-family:'Museomoderno',sans-serif;font-size:14px;font-weight:700;border-radius:14px;padding:14px;cursor:pointer;transition:all .18s}
+.btn-cancel:active{background:rgba(255,255,255,.3)}
+
+/* ── TOAST ── */
+.toast{position:absolute;top:56px;left:14px;right:14px;background:#1a1a2e;color:#fff;border-radius:12px;padding:11px 15px;font-size:12px;font-weight:500;z-index:1000;opacity:0;transform:translateY(-8px);transition:all .28s;display:flex;align-items:center;gap:8px;box-shadow:0 4px 18px rgba(0,0,0,.25);pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+
+/* ── PAGE FOOTER ── */
+.proto-desc{max-width:375px;text-align:center;color:rgba(255,255,255,.38);font-size:11px;line-height:1.7;padding:0 8px}
+.proto-desc strong{color:rgba(255,255,255,.65)}
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="device-notch"></div>
+  <div class="device-btn"></div>
+  <div class="screen">
+
+    <!-- STATUS BAR -->
+    <div class="status-bar dark" id="statusBar">
+      <span id="clock">9:41</span>
+      <div class="status-icons" style="font-size:10px;gap:4px">
+        <span>▲▲▲</span><span style="font-size:9px">WiFi</span><span>▌</span>
+      </div>
+    </div>
+
+    <!-- TOAST -->
+    <div class="toast" id="toast"></div>
+
+    <!-- ════ SPLASH ════ -->
+    <div class="app-screen active" id="screen-splash">
+      <div class="splash-logo-wrap sl-logo dark">
+        <svg class="sl-n" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="56" height="56" rx="14" fill="#5170ff"/>
+          <path d="M14 14L14 42L22 42L22 26L34 42L42 42L42 14L34 14L34 30L22 14L14 14Z" fill="white"/>
+        </svg>
+        <span class="sl-word">SafeLink</span>
+      </div>
+      <div class="splash-tag">Tu ciudad. <span>Más segura.</span></div>
+      <p class="splash-desc">Navega San Andrés Cholula con información ciudadana en tiempo real. Reporta incidentes de forma 100% anónima.</p>
+      <button class="btn-start" onclick="goMap()">Abrir App &rarr;</button>
+      <span class="splash-ver">SafeLink Rutas v1.0 · San Andrés Cholula, Pue.</span>
+    </div>
+
+    <!-- ════ MAP ════ -->
+    <div class="app-screen" id="screen-map">
+      <div class="app-bar">
+        <div class="sl-logo light" style="gap:7px">
+          <svg width="26" height="26" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="56" height="56" rx="14" fill="#5170ff"/>
+            <path d="M14 14L14 42L22 42L22 26L34 42L42 42L42 14L34 14L34 30L22 14L14 14Z" fill="white"/>
+          </svg>
+          <span style="font-family:'Museomoderno',sans-serif;font-weight:900;font-size:16px;color:#1a1a2e;letter-spacing:-.3px">SafeLink</span>
+        </div>
+        <div class="app-bar-btns">
+          <button class="icon-btn">🔔</button>
+          <button class="icon-btn">👤</button>
+        </div>
+      </div>
+
+      <div id="map-wrap">
+        <div id="map"></div>
+
+        <div class="map-legend">
+          <div class="legend-row"><div class="ldot" style="background:#22c55e"></div>Zona segura</div>
+          <div class="legend-row"><div class="ldot" style="background:#ffaa00"></div>Precaución</div>
+          <div class="legend-row"><div class="ldot" style="background:#ff4040"></div>Zona de riesgo</div>
+        </div>
+
+        <div class="fabs">
+          <button class="fab fab-sos" title="Alerta SOS" onclick="showScreen('alert')">🆘</button>
+          <button class="fab fab-rep" title="Reportar" onclick="showScreen('report')">📝</button>
+        </div>
+      </div>
+
+      <div class="bottom-nav">
+        <button class="nav-btn active"><span class="nav-icon">🗺️</span>Mapa</button>
+        <button class="nav-btn" onclick="showScreen('report')"><span class="nav-icon">📝</span>Reportar</button>
+        <button class="nav-btn"><span class="nav-icon">🔔</span>Alertas</button>
+        <button class="nav-btn"><span class="nav-icon">👤</span>Perfil</button>
+      </div>
+
+      <!-- ZONE BOTTOM SHEET -->
+      <div class="zone-sheet" id="zoneSheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+          <div class="sheet-name" id="sheetName"></div>
+          <div class="risk-badge" id="sheetBadge"></div>
+          <button class="sheet-close" onclick="closeSheet()">✕</button>
+        </div>
+        <div class="inc-title">Reportes recientes</div>
+        <div id="sheetIncs"></div>
+        <button class="btn-sheet-rep" onclick="showScreen('report')">+ Reportar incidente aquí</button>
+      </div>
+    </div>
+
+    <!-- ════ REPORT ════ -->
+    <div class="app-screen" id="screen-report">
+      <div class="scr-header">
+        <button class="back-btn" onclick="showScreen('map')">&#8592;</button>
+        <span class="scr-title">Reporte Anónimo</span>
+      </div>
+      <div class="report-body">
+        <div class="anon-pill">🛡️ Tu identidad está 100% protegida. Cero datos personales.</div>
+        <label class="form-lbl">Tipo de incidente</label>
+        <div class="type-list">
+          <div class="type-card" onclick="selType(this)"><span class="type-icon">🔪</span><span class="type-lbl">Asalto / Robo</span></div>
+          <div class="type-card" onclick="selType(this)"><span class="type-icon">👁️</span><span class="type-lbl">Persona sospechosa</span></div>
+          <div class="type-card" onclick="selType(this)"><span class="type-icon">⚠️</span><span class="type-lbl">Acoso</span></div>
+          <div class="type-card" onclick="selType(this)"><span class="type-icon">🚗</span><span class="type-lbl">Accidente vial</span></div>
+          <div class="type-card" onclick="selType(this)"><span class="type-icon">📌</span><span class="type-lbl">Otro</span></div>
+        </div>
+        <label class="form-lbl">Descripción (opcional)</label>
+        <textarea class="form-ta" placeholder="Describe brevemente lo que observaste..."></textarea>
+        <button class="btn-send" onclick="sendReport()">Enviar Reporte &rarr;</button>
+      </div>
+    </div>
+
+    <!-- ════ ALERT ════ -->
+    <div class="app-screen" id="screen-alert">
+      <div style="height:44px;flex-shrink:0"></div>
+      <div class="sos-ring"><span class="sos-txt">SOS</span></div>
+      <div class="alert-h">Alerta Activa</div>
+      <div class="alert-sub">Tu ubicación está siendo compartida<br>con tus contactos de confianza</div>
+      <div class="alert-loc">📍 Blvd. del Niño Poblano, San Andrés Cholula</div>
+      <div class="alert-contacts">
+        <div class="alert-ct">👩 Mamá ✓</div>
+        <div class="alert-ct">👦 Carlos ✓</div>
+        <div class="alert-ct">🚔 911 ✓</div>
+      </div>
+      <button class="btn-cancel" onclick="cancelAlert()">Cancelar Alerta</button>
+    </div>
+
+  </div><!-- .screen -->
+</div><!-- .device -->
+
+<div class="proto-desc">
+  <strong>SafeLink — App de Rutas Seguras en Tiempo Real</strong><br>
+  Prototipo funcional · Toca una zona del mapa para ver el nivel de riesgo<br>
+  Reporta incidentes anónimamente o activa la alerta SOS<br>
+  Luis Diego González Vásquez · A01736874 · Emprendimiento e Innovación
+</div>
+
+<script>
+// ── ZONES DATA ──
+const zones = [
+  {
+    name:"Zona Parián – Centro Cholula",
+    coords:[[19.064,-98.308],[19.059,-98.308],[19.059,-98.302],[19.064,-98.302]],
+    level:"danger",color:"#ff4040",
+    incs:[
+      {t:"Asalto a transeúnte",time:"23 min"},
+      {t:"Persona sospechosa cerca del zócalo",time:"48 min"},
+      {t:"Robo de celular reportado",time:"2 hrs"}
+    ]
+  },
+  {
+    name:"Blvd. Forjadores – Zona Industrial",
+    coords:[[19.059,-98.317],[19.054,-98.317],[19.054,-98.311],[19.059,-98.311]],
+    level:"danger",color:"#ff4040",
+    incs:[
+      {t:"Acoso en parada de camión",time:"1 hr"},
+      {t:"Zona con poca iluminación nocturna",time:"3 hrs"}
+    ]
+  },
+  {
+    name:"Zona Centro Histórico",
+    coords:[[19.066,-98.305],[19.062,-98.305],[19.062,-98.299],[19.066,-98.299]],
+    level:"caution",color:"#ffaa00",
+    incs:[
+      {t:"Vehículo sospechoso estacionado",time:"3 hrs"},
+      {t:"Vigilancia de policía municipal activa",time:""}
+    ]
+  },
+  {
+    name:"Zona Comercial – Periférico",
+    coords:[[19.056,-98.311],[19.052,-98.311],[19.052,-98.306],[19.056,-98.306]],
+    level:"caution",color:"#ffaa00",
+    incs:[
+      {t:"Alta circulación vehicular nocturna",time:""},
+      {t:"Sin incidentes graves en 24 hrs",time:""}
+    ]
+  },
+  {
+    name:"Zona UDLAP – Residencial",
+    coords:[[19.059,-98.284],[19.053,-98.284],[19.053,-98.277],[19.059,-98.277]],
+    level:"safe",color:"#22c55e",
+    incs:[
+      {t:"Sin reportes en las últimas 24 hrs",time:""},
+      {t:"Zona bien iluminada",time:""},
+      {t:"Vigilancia universitaria activa",time:""}
+    ]
+  },
+  {
+    name:"Zona Tec de Monterrey",
+    coords:[[19.052,-98.281],[19.046,-98.281],[19.046,-98.274],[19.052,-98.274]],
+    level:"safe",color:"#22c55e",
+    incs:[
+      {t:"Sin reportes recientes",time:""},
+      {t:"Seguridad privada en la zona",time:""}
+    ]
+  },
+  {
+    name:"Zona Residencial Norte",
+    coords:[[19.073,-98.302],[19.068,-98.302],[19.068,-98.296],[19.073,-98.296]],
+    level:"safe",color:"#22c55e",
+    incs:[
+      {t:"Sin reportes recientes",time:""},
+      {t:"Colonia tranquila con alumbrado público",time:""}
+    ]
+  }
+];
+
+// ── MAP ──
+let map=null,mapReady=false;
+function initMap(){
+  map=L.map("map",{zoomControl:false,attributionControl:false}).setView([19.057,-98.293],14);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19}).addTo(map);
+  zones.forEach(function(z,i){
+    L.polygon(z.coords,{color:z.color,fillColor:z.color,fillOpacity:.3,weight:2,opacity:.85})
+     .addTo(map).on("click",function(){openSheet(i)});
+  });
+  // User location dot
+  L.marker([19.056,-98.289],{
+    icon:L.divIcon({
+      className:"",
+      html:'<div style="width:14px;height:14px;background:#5170ff;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 8px rgba(81,112,255,.6)"></div>',
+      iconSize:[14,14],iconAnchor:[7,7]
+    })
+  }).addTo(map);
+  L.circle([19.056,-98.289],{radius:80,color:"#5170ff",fillColor:"#5170ff",fillOpacity:.1,weight:1}).addTo(map);
+  mapReady=true;
+}
+
+// ── SCREENS ──
+function showScreen(name){
+  document.querySelectorAll(".app-screen").forEach(function(s){s.classList.remove("active")});
+  document.getElementById("screen-"+name).classList.add("active");
+  var sb=document.getElementById("statusBar");
+  sb.className=(name==="splash"||name==="alert")?"status-bar dark":"status-bar light";
+  if(name!=="map") closeSheet();
+  if(name==="map"){
+    setTimeout(function(){
+      if(!mapReady) initMap();
+      else if(map) map.invalidateSize();
+    },80);
+  }
+}
+function goMap(){showScreen("map")}
+
+// ── SHEET ──
+function openSheet(i){
+  var z=zones[i];
+  document.getElementById("sheetName").textContent=z.name;
+  var badge=document.getElementById("sheetBadge");
+  badge.className="risk-badge "+z.level;
+  badge.textContent=z.level==="danger"?"🔴 Zona de riesgo":z.level==="caution"?"🟡 Precaución":"🟢 Zona segura";
+  document.getElementById("sheetIncs").innerHTML=z.incs.map(function(inc){
+    return '<div class="inc-row"><div class="inc-dot" style="background:'+z.color+'"></div><span class="inc-text">'+inc.t+'</span>'+(inc.time?'<span class="inc-time">hace '+inc.time+'</span>':'')+'</div>';
+  }).join("");
+  document.getElementById("zoneSheet").classList.add("open");
+}
+function closeSheet(){document.getElementById("zoneSheet").classList.remove("open")}
+
+// ── REPORT ──
+function selType(el){
+  document.querySelectorAll(".type-card").forEach(function(c){c.classList.remove("sel")});
+  el.classList.add("sel");
+}
+function sendReport(){
+  if(!document.querySelector(".type-card.sel")){toast("⚠️ Selecciona un tipo de incidente");return}
+  showScreen("map");
+  setTimeout(function(){toast("✅ Reporte enviado. ¡Gracias por hacer Cholula más segura!")},280);
+}
+
+// ── ALERT ──
+function cancelAlert(){
+  showScreen("map");
+  setTimeout(function(){toast("✅ Alerta cancelada. Contactos notificados.")},280);
+}
+
+// ── TOAST ──
+function toast(msg){
+  var t=document.getElementById("toast");
+  t.textContent=msg;
+  t.classList.add("show");
+  setTimeout(function(){t.classList.remove("show")},3000);
+}
+
+// ── CLOCK ──
+function tick(){
+  var n=new Date(),h=String(n.getHours()).padStart(2,"0"),m=String(n.getMinutes()).padStart(2,"0");
+  document.getElementById("clock").textContent=h+":"+m;
+}
+tick();setInterval(tick,30000);
+</script>
+</body>
+</html>
